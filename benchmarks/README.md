@@ -6,11 +6,12 @@ This page covers the public recordings only. The live camera test cannot be repe
 
 20 minutes from each of three indoor cameras in the public [MEVA](https://mevadata.org) dataset: 1920x1072 H.264 with a keyframe every 2 seconds. Only keyframes are used, and the zone is the whole image.
 
-The first 10 minutes of each camera were used to choose `k`. The results come from the next 10 minutes.
+The first 10 minutes of each camera were used to choose `k`, which came out as 10. The results come from the next 10 minutes. We had seen earlier results on that part before the last change to the gate, so it is no longer a fully blind test.
 
 ## Method
 
 - **Reference:** YOLO11n on every keyframe. "33 of 33" therefore means every person YOLO noticed, not a guarantee that nobody was missed.
+- **Unsure:** YOLO confidence from 0.15 to 0.4. Below that counts as nobody, above as a person.
 - **Event:** one appearance of a person. Short gaps are merged.
 - **Timer:** the same warm-up and hold rules as the gate, but it never looks at the picture. It gets at least as much AI time as the gate.
 
@@ -20,10 +21,12 @@ The first 10 minutes of each camera were used to choose `k`. The results come fr
 |---|---|---|---|---|
 | G420, stairs | Gate | 36% | 8 of 8 | 100% |
 | G420, stairs | Timer | 36% | 6 of 8 | 48% |
-| G421, lobby | Gate | 57% | 9 of 9 | 100% |
-| G421, lobby | Timer | 59% | 9 of 9 | 90% |
-| G423, corridor | Gate | 62% | 16 of 16 | 100% |
-| G423, corridor | Timer | 74% | 16 of 16 | 91% |
+| G421, lobby | Gate | 56% | 9 of 9 | 100% |
+| G421, lobby | Timer | 56% | 9 of 9 | 89% |
+| G423, corridor | Gate | 60% | 16 of 16 | 100% |
+| G423, corridor | Timer | 60% | 12 of 16 | 79% |
+
+With more AI time, 56% on average, the timer noticed 31 of 33.
 
 Full output: [meva-results.txt](meva-results.txt), where the timer is called `periodic`.
 
@@ -42,8 +45,8 @@ Measured on an AMD laptop with YOLO11n at 1280 px on the CPU:
 These totals are calculated, not measured directly. They come from these times and the share of images the AI ran on:
 
 - Always on: 11 + 105 = 116 ms
-- Gate: 11 + 21 + 52% of 105 = 87 ms
-- Timer: 11 + 56% of 105 = 70 ms
+- Gate: 11 + 21 + 51% of 105 = 86 ms
+- Timer: 11 + 51% of 105 = 65 ms
 
 With a heavier AI model, the gate's own 21 ms matters less.
 

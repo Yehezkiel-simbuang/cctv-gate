@@ -169,10 +169,13 @@ class Gate:
     hold:   seconds the AI keeps running after it last saw a person
     peek:   longest rest in seconds
     memory: number of quiet scores to remember
+    unsure: how long, after a certain sighting, an unsure answer still keeps the AI running
     """
 
-    def __init__(self, k=0.0, warmup=60, hold=10, peek=30, memory=150):
+    def __init__(self, k=0.0, warmup=60, hold=10, peek=30, memory=150, unsure=60):
         self.k, self.warmup, self.hold, self.peek = k, warmup, hold, peek
+        self.unsure = unsure
+        self.last_seen = float("-inf")
         self.quiet = deque(maxlen=memory)
         self.start = self.last_run = self._pending = None
         self.hold_until = float("-inf")
@@ -211,13 +214,18 @@ class Gate:
         return reason
 
     def report(self, person_seen):
-        """Tell the gate what the AI found after `check` returned a reason."""
+        """Tell the gate what the AI found after `check` returned a reason: True, False, or None if unsure.
+
+        An unsure answer is never learned as normal.
+        """
         if self._pending is None:
             raise RuntimeError("report() needs a check that asked for the AI first")
         (t, score), self._pending = self._pending, None
         if person_seen:
+            self.last_seen = t
+        if person_seen or (person_seen is None and t - self.last_seen <= self.unsure):
             self.hold_until = t + self.hold
-        elif score is not None:
+        elif person_seen is not None and score is not None:
             self.quiet.append(score)
 
 
@@ -245,4 +253,5 @@ class CameraGate:
         return self.reason is not None
 
     def report(self, person_seen):
-        self.gate.report(bool(person_seen))
+        """True if the AI saw a person, False if not, None if it is unsure."""
+        self.gate.report(None if person_seen is None else bool(person_seen))

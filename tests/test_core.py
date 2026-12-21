@@ -151,3 +151,32 @@ def test_shrink_keeps_flat_colour_and_average(shape):
     assert (shrink(np.full(shape, 90, np.uint8)) == 90).all()
     noisy = np.random.default_rng(0).integers(0, 256, shape[:2], np.uint8)
     assert abs(shrink(noisy).mean() - noisy.mean()) < 1
+
+
+def test_unsure_answer_is_not_learned_as_normal():
+    gate = quiet_gate()
+    before = gate.threshold
+    for t in range(70, 200, 2):
+        if gate.check(t, 50.0):
+            gate.report(None)
+    assert gate.threshold == before
+
+
+def test_doubt_keeps_the_ai_awake_only_for_a_while_after_a_person():
+    gate = quiet_gate()
+    gate.check(70, 9.0)
+    gate.report(True)
+    awake = []
+    for t in range(72, 200, 2):         # the person sits still: low scores, and the AI is not certain
+        awake.append(gate.check(t, 1.0) == "hold")
+        if gate.last_run == t:
+            gate.report(None)
+    assert all(awake[:30])              # the first minute
+    assert not any(awake[40:])          # a coat on a chair must not keep the AI awake forever
+
+
+def test_doubt_without_a_person_does_not_hold():
+    gate = quiet_gate()
+    gate.check(70, 9.0)
+    gate.report(None)
+    assert gate.check(72, 1.0) is None

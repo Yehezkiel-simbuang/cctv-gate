@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from .core import CameraGate, Zone
+from .detector import MAYBE, answer
 
 
 def zone_from(path):
@@ -46,8 +47,9 @@ def follow(images, gate, zone, detect, stamp):
             if not gate.needs_ai(t, frame):
                 continue
             ran += 1
-            seen = any(zone.contains(box[:4]) for box in detect(frame))
-            gate.report(seen)
+            sure = answer(max((box[4] for box in detect(frame, MAYBE) if zone.contains(box[:4])), default=0))
+            gate.report(sure)
+            seen = bool(sure)
             if seen != present:
                 print(f"{stamp(t)}  {'person in zone' if seen else 'zone empty':14s}  ({gate.reason})", flush=True)
                 present = seen

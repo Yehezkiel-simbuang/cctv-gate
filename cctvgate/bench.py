@@ -8,9 +8,9 @@ from pathlib import Path
 import numpy as np
 
 from .core import ChangeScorer, Gate, Zone, shrink
+from .detector import MAYBE, SURE
 from .video import keyframes, packets
 
-SURE, MAYBE = 0.4, 0.15
 K_VALUES = [0, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
 EVENT_TARGET = 0.95
 
@@ -47,22 +47,23 @@ def find_events(present, gap=2):
     return out
 
 
-def simulate(times, scores, present, **gate_options):
-    """Replay a labelled recording through the gate."""
+def simulate(times, scores, present, unsure=None, **gate_options):
+    """Replay a labelled recording through the gate. `unsure` marks images where the AI had doubts."""
+    unsure = np.zeros(len(times), bool) if unsure is None else unsure
     gate, ran = Gate(**gate_options), []
-    for t, score, person in zip(times, scores, present):
+    for t, score, person, doubt in zip(times, scores, present, unsure):
         ran.append(gate.check(t, score) is not None)
         if ran[-1]:
-            gate.report(bool(person))
+            gate.report(True if person else None if doubt else False)
     ran, events = np.array(ran), find_events(present)
     return {"ai": float(ran.mean()), "frames": float(ran[present].mean()) if present.any() else float("nan"),
             "events": sum(bool(ran[a:b + 1].any()) for a, b in events), "n_events": len(events)}
 
 
-def periodic(times, present, min_ai):
+def periodic(times, present, unsure, min_ai):
     """Fair baseline: same warmup and hold, no image input, at least as much AI time as the gate."""
     for peek in range(60, 0, -2):
-        r = simulate(times, [0.0] * len(times), present, k=1e9, peek=peek)
+        r = simulate(times, [0.0] * len(times), present, unsure, k=1e9, peek=peek)
         if r["ai"] >= min_ai:
             break
     return {**r, "peek": peek}
@@ -84,7 +85,7 @@ def load(item, cache):
     s = np.array([np.nan if v is None else v for v in scores])
     ok = np.isfinite(s) & np.isfinite(packet)
     empty = ok & ~present & ~unsure
-    return {**item, "t": d["t"], "scores": scores, "present": present,
+    return {**item, "t": d["t"], "scores": scores, "present": present, "unsure": unsure & ~present,
             "auc_zone": auc(s[ok & present], s[empty]), "auc_packet": auc(packet[ok & present], packet[empty])}
 
 
@@ -97,7 +98,7 @@ def evaluate(config, cache_dir):
         return (f"AI runs {np.mean([r['ai'] for r in rows]):4.0%}  "
                 f"events {sum(r['events'] for r in rows)}/{sum(r['n_events'] for r in rows)}")
     tune = [d for d in data if d["split"] == "tune"]
-    sweep = {k: [simulate(d["t"], d["scores"], d["present"], k=k) for d in tune] for k in K_VALUES}
+    sweep = {k: [simulate(d["t"], d["scores"], d["present"], d["unsure"], k=k) for d in tune] for k in K_VALUES}
     good = [k for k, rows in sweep.items()
             if sum(r["events"] for r in rows) >= EVENT_TARGET * sum(r["n_events"] for r in rows)]
     best = max(good) if good else 0
@@ -110,8 +111,8 @@ def evaluate(config, cache_dir):
           f"    | periodic: AI, events, frames")
     results = []
     for d in data:
-        g = simulate(d["t"], d["scores"], d["present"], k=best)
-        p = periodic(d["t"], d["present"], g["ai"])
+        g = simulate(d["t"], d["scores"], d["present"], d["unsure"], k=best)
+        p = periodic(d["t"], d["present"], d["unsure"], g["ai"])
         results.append((d["split"], g, p))
         cells = [f"{r['ai']:4.0%} {r['events']:>3}/{r['n_events']:<3} {r['frames']:5.0%}" for r in (g, p)]
         print(f"{d['name']:20s} {d['split']:5s} {d['auc_packet']:10.2f} {d['auc_zone']:8.2f} | {cells[0]:24s}"

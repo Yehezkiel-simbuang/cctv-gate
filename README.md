@@ -29,6 +29,8 @@ Two 10-minute tests on one indoor RTSP camera, with a person walking in and out.
 
 While the room was empty, before anyone came in, the gate ran the AI on only 5% to 9% of images. In test 2, a 20-second timer noticed all 7 appearances with the AI running on 48% of images, which is better than the gate.
 
+These tests ran before the gate learned to handle an unsure AI. Replaying the same scores and answers with that change gives 5 of 6 (AI 48%) and 7 of 7 (AI 62%). Test 2 is what led to the change, so this is not independent proof.
+
 The timer figures are replayed from the same recordings of scores and answers. Its CPU time was not measured.
 
 ### Public recordings
@@ -37,8 +39,9 @@ On 30 minutes of test video from three public indoor cameras, the gate did bette
 
 | | AI runs on | Appearances noticed |
 |---|---|---|
-| Simple timer | 56% of images | 31 of 33 |
-| cctv-gate | 52% | 33 of 33 |
+| Simple timer | 51% of images | 27 of 33 |
+| Simple timer, more often | 56% | 31 of 33 |
+| cctv-gate | 51% | 33 of 33 |
 
 See [how it was measured](benchmarks/README.md).
 
@@ -63,7 +66,7 @@ gate = CameraGate(k=5)                      # one gate per camera
 
 for seconds, frame in camera:               # your own video source
     if gate.needs_ai(seconds, frame):
-        person_seen = my_detector(frame)    # your own AI, returns True or False
+        person_seen = my_detector(frame)    # your own AI: True, False, or None if unsure
         gate.report(person_seen)            # the gate learns from the answer
 ```
 
@@ -74,7 +77,7 @@ for seconds, frame in camera:               # your own video source
 1. **Compare.** Each image gets a score: how much it differs from the last 30 images.
 2. **Remember.** While nobody is there, the gate remembers the scores. That is what "normal" looks like.
 3. **Wake.** A score well above normal wakes the AI.
-4. **Adapt.** If the AI finds nobody, that score counts as normal too. A plant moving in the wind soon stops waking the AI.
+4. **Adapt.** If the AI finds nobody, that score counts as normal too. A plant moving in the wind soon stops waking the AI. If the AI is unsure, nothing is learned.
 
 For safety, the AI always runs during the first minute, for 10 seconds after it last saw a person, and at least once every 30 seconds.
 
@@ -82,10 +85,11 @@ For safety, the AI always runs during the first minute, for 10 seconds after it 
 
 | Option | Default | What it does |
 |---|---|---|
-| `k` | 0 | Sensitivity. Higher saves more and misses more. Start at 0; the tests above used 5 |
+| `k` | 0 | Sensitivity. Higher saves more and misses more. Start at 0; the live tests used 5 |
 | `interval` | 2 | Seconds between images that are checked |
 | `warmup` | 60 | Seconds at the start when the AI always runs |
 | `hold` | 10 | Seconds the AI stays on after it last saw a person |
+| `unsure` | 60 | How many seconds after a certain sighting an unsure answer still keeps the AI on |
 | `peek` | 30 | Longest time in seconds that the AI may sleep |
 
 To watch only part of the picture, give the corners of a zone, from 0 to 1 starting at the top left:
@@ -135,7 +139,7 @@ In your own code, `cctvgate.video.live_keyframes(url)` gives you the same images
 
 ## Good to know
 
-- Someone who sits still for a long time can fade into the background and be missed. This happened in test 2.
+- Someone who sits still for about 30 seconds starts to blend into the background. The AI stays on while it still recognises them, but if it is unsure for more than a minute it goes back to sleep and only checks every 30 seconds.
 - Quick passes through the picture were not tested on the live camera. That is where a gate should do best.
 - Tested only on fixed indoor cameras. Rain, outdoor and moving cameras are untested, and night only briefly.
 - Someone very small or far away may not change the picture enough to wake the AI.
