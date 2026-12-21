@@ -2,6 +2,7 @@
 import argparse
 import json
 import sys
+import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -36,22 +37,51 @@ def cmd_preview(args):
     print("saved", args.out)
 
 
+def follow(images, gate, zone, detect, stamp):
+    """Run the gate and the AI over images, and print every change between "person" and "empty"."""
+    total, ran, present = 0, 0, False
+    try:
+        for t, frame in images:
+            total += 1
+            if not gate.needs_ai(t, frame):
+                continue
+            ran += 1
+            seen = any(zone.contains(box[:4]) for box in detect(frame))
+            gate.report(seen)
+            if seen != present:
+                print(f"{stamp(t)}  {'person in zone' if seen else 'zone empty':14s}  ({gate.reason})", flush=True)
+                present = seen
+    except KeyboardInterrupt:
+        pass
+    print(f"AI ran on {ran} of {total} keyframes ({ran / max(total, 1):.0%})")
+
+
 def cmd_run(args):
     from .detector import PersonDetector
     from .video import keyframes
+    zone = zone_from(args.zone)
+    follow(keyframes(args.video), CameraGate(zone, interval=0, k=args.k), zone, PersonDetector(args.weights),
+           lambda t: f"{int(t) // 60:02d}:{int(t) % 60:02d}")
+
+
+def cmd_watch(args):
+    from .detector import PersonDetector
+    from .video import hide_password, live_keyframes
+
+    def now(_=None):
+        return time.strftime("%Y-%m-%d %H:%M:%S")
+
+    def images():
+        start = time.monotonic()
+        for item in live_keyframes(args.url, stall=args.stall,
+                                   log=lambda text: print(f"{now()}  {text}", flush=True)):
+            yield item
+            if args.seconds and time.monotonic() - start >= args.seconds:
+                return
     zone, detect = zone_from(args.zone), PersonDetector(args.weights)
-    gate, total, ran, present = CameraGate(zone, interval=0, k=args.k), 0, 0, False
-    for t, frame in keyframes(args.video):
-        total += 1
-        if not gate.needs_ai(t, frame):
-            continue
-        ran += 1
-        seen = any(zone.contains(box[:4]) for box in detect(frame))
-        gate.report(seen)
-        if seen != present:
-            print(f"{int(t) // 60:02d}:{int(t) % 60:02d}  {'person in zone' if seen else 'zone empty':14s}  ({gate.reason})", flush=True)
-            present = seen
-    print(f"AI ran on {ran} of {total} keyframes ({ran / max(total, 1):.0%})")
+    print(f"{now()}  opening {hide_password(args.url)}, stop with Ctrl+C", flush=True)
+    # Keyframes arrive a little early or late, so an interval of exactly 2 s would skip some of them.
+    follow(images(), CameraGate(zone, interval=1.5, k=args.k), zone, detect, now)
 
 
 def cmd_label(args):
@@ -95,6 +125,13 @@ def main():
     c.add_argument("video")
     c.add_argument("--zone", help="zone JSON; default is the whole image")
     c.add_argument("--k", type=float, default=0.0, help="higher: AI rests more, misses more")
+    c.add_argument("--weights", default="yolo11n.pt")
+    c = add("watch", cmd_watch, "run the gate and YOLO on a live stream, reconnecting when it drops")
+    c.add_argument("url", help="for example rtsp://user:password@192.0.2.10/stream")
+    c.add_argument("--zone", help="zone JSON; default is the whole image")
+    c.add_argument("--k", type=float, default=0.0, help="higher: AI rests more, misses more")
+    c.add_argument("--stall", type=float, default=30, help="reconnect after this many seconds without an image")
+    c.add_argument("--seconds", type=float, help="stop after this long; default is to run until Ctrl+C")
     c.add_argument("--weights", default="yolo11n.pt")
     c = add("label", cmd_label, "run YOLO on every keyframe to get reference labels")
     c.add_argument("config")

@@ -92,8 +92,28 @@ cctvgate run video.mp4 --k 5
 AI ran on 110 of 302 keyframes (36%)
 ```
 
+## Watch a live camera
+
+`watch` takes any address that ffmpeg can open, such as RTSP:
+
+```bash
+cctvgate watch "rtsp://user:password@192.0.2.10/stream" --k 5
+```
+
+```
+2026-12-21 23:19:08  connected
+2026-12-21 23:19:23  person in zone  (warmup)
+2026-12-21 23:19:27  zone empty      (warmup)
+2026-12-21 23:19:29  stream ended, reconnecting in 5 s
+```
+
+It decodes keyframes only, skips old images when the AI is slow, and reconnects by itself. Expect a delay of a few keyframes: 4 to 8 seconds in our tests, with a keyframe every 2 seconds. The password is never printed, but other programs on the same computer can see it in the process list.
+
+In your own code, `cctvgate.video.live_keyframes(url)` gives you the same images to use with `CameraGate(interval=1.5)`.
+
 ## Good to know
 
+- Live streams were tested with a video sent over a local network connection, not yet with a real RTSP camera.
 - Tested only on fixed indoor cameras in daytime. Night, rain, outdoor and moving cameras are untested.
 - Someone very small or far away may not change the picture enough to wake the AI.
 - Anything that happens between two checked images is missed.
