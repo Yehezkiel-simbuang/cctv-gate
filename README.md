@@ -62,16 +62,7 @@ You need to do this once per camera position. Without a zone, the whole image is
 
 ## How it works
 
-```mermaid
-flowchart LR
-    F[Image] --> C{Zone changed more than usual?}
-    C -->|no| R[AI rests]
-    C -->|yes| A[Your AI: person in zone?]
-    A -->|yes| H[Keep AI on for 10 s]
-    A -->|no| T[Update threshold]
-    R --> T
-    T --> C
-```
+![The gate wakes the AI only on change, and learns from what the AI finds](docs/how-it-works.svg)
 
 1. The image is reduced to 480x270 and overall brightness is removed.
 2. The zone is compared with the median of the last 30 images. The score is the mean of the four most changed blocks.
