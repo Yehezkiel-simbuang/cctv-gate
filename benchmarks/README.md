@@ -1,4 +1,6 @@
-# How it was measured
+# How the public recordings were measured
+
+This page covers the public recordings only. The live camera test cannot be repeated by others, because its video was not kept.
 
 ## Data
 
@@ -37,7 +39,7 @@ Measured on an AMD laptop with YOLO11n at 1280 px on the CPU:
 | Gate | 21 ms |
 | YOLO | 105 ms |
 
-The totals in the main README are calculated from these times and the share of images the AI ran on:
+These totals are calculated, not measured directly. They come from these times and the share of images the AI ran on:
 
 - Always on: 11 + 105 = 116 ms
 - Gate: 11 + 21 + 52% of 105 = 87 ms

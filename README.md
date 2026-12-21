@@ -1,28 +1,50 @@
 # cctv-gate
 
-**Let your camera AI sleep until something changes.**
+An experiment: can a camera AI sleep until something changes, without missing anyone?
 
-Most CCTV footage shows an empty room, yet the AI analyses every image. `cctvgate` is a small Python library that checks each image first and wakes the AI only when the picture looks different from usual.
+**Short answer: it saves work, but we could not show that it beats a simple timer.** If you run a small model such as YOLO11n, waking it every 10 seconds is simpler and did about as well on our live camera.
+
+`cctvgate` is a small Python library that checks each image first and wakes the AI only when the picture looks different from usual.
 
 ![An image goes to the gate. If it changed more than usual, your AI looks for a person. If not, the AI rests.](docs/how-it-works.svg)
 
-- **Works with any AI.** YOLO, a cloud API, or your own model.
+- **Works with any AI** that can answer yes or no for an image.
 - **Learns each camera by itself.** No training and no database, just about a minute of watching.
 - **Light to install.** It needs only NumPy.
 
 ## Results
 
-One hour of public CCTV video from three indoor cameras: the first half to tune, the second half to test.
+### Live camera
 
-| | AI runs on | People noticed | Work per image |
-|---|---|---|---|
-| AI always on | 100% of images | 33 of 33 | 116 ms |
-| Simple timer | 56% | 31 of 33 | about 70 ms |
-| **cctv-gate** | **52%** | **33 of 33** | **about 87 ms** |
+Two 10-minute tests on one indoor RTSP camera, with a person walking in and out. The reference is YOLO11n on every keyframe.
 
-Compared with an AI that is always on, the AI runs **48% less** and total work drops by **about 25%**. A simple timer, which wakes the AI every few seconds without looking at the picture, is cheaper still, but it missed two people.
+| | Test 1, dark then lit | Test 2, lit |
+|---|---|---|
+| CPU time, AI always on | 642 s | 692 s |
+| CPU time, cctv-gate | 315 s (**51% less**) | 393 s (**43% less**) |
+| AI runs, cctv-gate | 47% of images | 60% |
+| AI runs, 10-second timer | 47% | 54% |
+| Appearances noticed, cctv-gate | 5 of 6 | 6 of 7 |
+| Appearances noticed, 10-second timer | 4.6 of 6 on average | 6 of 7 |
 
-This is an early project with a small test. See [how it was measured](benchmarks/README.md), and try it on your own cameras first.
+While the room was empty, before anyone came in, the gate ran the AI on only 5% to 9% of images. In test 2, a 20-second timer noticed all 7 appearances with the AI running on 48% of images, which is better than the gate.
+
+The timer figures are replayed from the same recordings of scores and answers. Its CPU time was not measured.
+
+### Public recordings
+
+On 30 minutes of test video from three public indoor cameras, the gate did better than the timer:
+
+| | AI runs on | Appearances noticed |
+|---|---|---|
+| Simple timer | 56% of images | 31 of 33 |
+| cctv-gate | 52% | 33 of 33 |
+
+See [how it was measured](benchmarks/README.md).
+
+### When it might still be worth it
+
+We think a gate makes the most sense when the AI is expensive, for example a service that charges per image, and the scene is empty most of the time. We have not tested that.
 
 ## Install
 
@@ -60,7 +82,7 @@ For safety, the AI always runs during the first minute, for 10 seconds after it 
 
 | Option | Default | What it does |
 |---|---|---|
-| `k` | 0 | Sensitivity. Higher saves more and misses more. Start at 0; the test above used 5 |
+| `k` | 0 | Sensitivity. Higher saves more and misses more. Start at 0; the tests above used 5 |
 | `interval` | 2 | Seconds between images that are checked |
 | `warmup` | 60 | Seconds at the start when the AI always runs |
 | `hold` | 10 | Seconds the AI stays on after it last saw a person |
@@ -113,11 +135,8 @@ In your own code, `cctvgate.video.live_keyframes(url)` gives you the same images
 
 ## Good to know
 
-- Live streams were tested with a video sent over a local network connection, not yet with a real RTSP camera.
-- Tested only on fixed indoor cameras in daytime. Night, rain, outdoor and moving cameras are untested.
+- Someone who sits still for a long time can fade into the background and be missed. This happened in test 2.
+- Quick passes through the picture were not tested on the live camera. That is where a gate should do best.
+- Tested only on fixed indoor cameras. Rain, outdoor and moving cameras are untested, and night only briefly.
 - Someone very small or far away may not change the picture enough to wake the AI.
 - Anything that happens between two checked images is missed.
-
-## License
-
-[AGPL-3.0](LICENSE)
