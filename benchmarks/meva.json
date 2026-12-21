@@ -1,0 +1,32 @@
+[
+ {
+  "name": "G420-tune",
+  "video": "data/meva/G420-tune.mkv",
+  "split": "tune"
+ },
+ {
+  "name": "G421-tune",
+  "video": "data/meva/G421-tune.mkv",
+  "split": "tune"
+ },
+ {
+  "name": "G423-tune",
+  "video": "data/meva/G423-tune.mkv",
+  "split": "tune"
+ },
+ {
+  "name": "G420-test",
+  "video": "data/meva/G420-test.mkv",
+  "split": "test"
+ },
+ {
+  "name": "G421-test",
+  "video": "data/meva/G421-test.mkv",
+  "split": "test"
+ },
+ {
+  "name": "G423-test",
+  "video": "data/meva/G423-test.mkv",
+  "split": "test"
+ }
+]

@@ -1,0 +1,24 @@
+Choosing k on the 'tune' recordings (largest that catches >= 95% of events):
+  k=0    AI runs  78%  events 36/36
+  k=1    AI runs  72%  events 36/36
+  k=1.5  AI runs  68%  events 36/36
+  k=2    AI runs  65%  events 36/36
+  k=2.5  AI runs  64%  events 36/36
+  k=3    AI runs  64%  events 36/36
+  k=4    AI runs  62%  events 35/36
+  k=5    AI runs  61%  events 35/36   <- chosen
+  k=6    AI runs  59%  events 34/36
+  k=8    AI runs  58%  events 34/36
+  k=10   AI runs  57%  events 34/36
+
+recording            split packet AUC zone AUC | gate: AI, events, frames    | periodic: AI, events, frames
+G420-tune            tune        0.95     0.97 |  54%  12/12   100%          |  61%  12/12    88% (every 6 s)
+G421-tune            tune        0.80     0.96 |  48%  10/11    95%          |  53%   8/11    89% (every 6 s)
+G423-tune            tune        0.87     0.96 |  79%  13/13    99%          | 100%  13/13   100% (every 2 s)
+G420-test            test        0.98     0.99 |  36%   8/8    100%          |  36%   6/8     48% (every 10 s)
+G421-test            test        0.92     0.98 |  57%   9/9    100%          |  59%   9/9     90% (every 6 s)
+G423-test            test        0.68     0.99 |  62%  16/16   100%          |  74%  16/16    91% (every 4 s)
+
+Test recordings only
+  gate:     AI runs  52%  events 33/33
+  periodic: AI runs  56%  events 31/33

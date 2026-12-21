@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cctvgate"
+version = "0.1.0"
+description = "Wake a camera AI only when a fixed zone in the image changes (experimental)"
+readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+yolo = ["ultralytics>=8.3", "opencv-python"]
+dev = ["pytest"]
+
+[project.scripts]
+cctvgate = "cctvgate.cli:main"
+
+[tool.setuptools]
+packages = ["cctvgate"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

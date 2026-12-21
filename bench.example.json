@@ -1,0 +1,4 @@
+[
+  {"name": "camera1-morning", "video": "data/camera1-morning.mp4", "zone": "zone.json", "split": "tune"},
+  {"name": "camera1-evening", "video": "data/camera1-evening.mp4", "zone": "zone.json", "split": "test"}
+]

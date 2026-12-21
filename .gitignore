@@ -1,0 +1,28 @@
+# recordings and results may show people
+data/
+out/
+hasil/
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.dav
+*.ts
+*.jpg
+*.png
+
+# private working notes
+CLAUDE.md
+PLAN.md
+arsip/
+
+# secrets and model weights
+.env
+*.pt
+
+__pycache__/
+.pytest_cache/
+.venv/
+build/
+dist/
+*.egg-info/
