@@ -2,7 +2,7 @@
 
 An experiment: can a camera AI sleep until something changes, without missing anyone?
 
-**Short answer: it saves work, but we could not show that it beats a simple timer.** If you run a small model such as YOLO11n, waking it every 10 seconds is simpler and did about as well on our live camera.
+**Short answer: on our live camera, over a day and a night, it cut GPU time by 72% and CPU time by 47%, and it noticed more people than a simple timer given the same amount of AI time.** It does not save anything while a scene is busy, and it was tested on one camera only.
 
 `cctvgate` is a small Python library that checks each image first and wakes the AI only when the picture looks different from usual.
 
@@ -14,7 +14,38 @@ An experiment: can a camera AI sleep until something changes, without missing an
 
 ## Results
 
-### Live camera
+### Live camera, 24 hours
+
+One indoor RTSP camera in an office lobby, from 23 to 24 December 2026, with YOLO11n on a laptop GPU (RTX 2050). Every keyframe went through both the gate and YOLO, so the gate and "AI always on" were measured on the same images. About 35 hours and 44,204 keyframes were recorded. That covers one full day and one full night, but 10 hours of the first night were lost when the laptop went to sleep.
+
+| | AI always on | cctv-gate | 10-second timer | 20-second timer |
+|---|---|---|---|---|
+| AI runs on | 100% of images | **28%** | 33% | 25% |
+| GPU time | 6,411 s | **1,807 s (72% less)** | | |
+| CPU time | 7,638 s | **4,050 s (47% less)** | | |
+| Appearances noticed | 350 of 350 | **326 of 350 (93%)** | 281 (80%) | 258 (74%) |
+
+An appearance is a run of keyframes in which YOLO saw a person with confidence 0.4 or more. The gate's CPU time includes its own work (944 s) and the ffmpeg decoding that both share.
+
+How the result depends on the appearance:
+
+| Appearance | Count | cctv-gate | 10-second timer | 20-second timer |
+|---|---|---|---|---|
+| Seen in 2 or more images, YOLO confidence 0.6 or more | 192 | **99%** | 93% | 86% |
+| Seen in 2 or more images | 233 | 97% | 90% | 84% |
+| Seen in one image only | 117 | 85% | 61% | 54% |
+
+By time of day:
+
+- **Busy lobby, 8 to 10 in the morning:** the AI ran on 74% to 98% of images, so almost nothing was saved.
+- **Coming and going during the day:** the AI ran on 13% to 50%. This is where the gate beat the timer most clearly.
+- **Empty night:** the AI ran on 7% to 15%, while a timer keeps running all night at the same rate.
+
+Most of the 24 missed appearances lasted one image with YOLO confidence between 0.4 and 0.5. The worst one was a person YOLO saw for 14 seconds with confidence 0.9, which the gate did not wake for.
+
+The timer figures are replayed from the same scores and answers. "Noticed" is judged by YOLO, not checked by eye.
+
+### Live camera, 10 minutes
 
 Two 10-minute tests on one indoor RTSP camera, with a person walking in and out. The reference is YOLO11n on every keyframe.
 
@@ -45,9 +76,9 @@ On 30 minutes of test video from three public indoor cameras, the gate did bette
 
 See [how it was measured](benchmarks/README.md).
 
-### When it might still be worth it
+### When it is worth it
 
-We think a gate makes the most sense when the AI is expensive, for example a service that charges per image, and the scene is empty most of the time. We have not tested that.
+A gate makes the most sense when the scene is empty much of the time, such as at night, and when the AI is expensive, for example a large model or a service that charges per image. The expensive-AI case has not been tested.
 
 ## Install
 
@@ -140,7 +171,7 @@ In your own code, `cctvgate.video.live_keyframes(url)` gives you the same images
 ## Good to know
 
 - Someone who sits still for about 30 seconds starts to blend into the background. The AI stays on while it still recognises them, but if it is unsure for more than a minute it goes back to sleep and only checks every 30 seconds.
-- Quick passes through the picture were not tested on the live camera. That is where a gate should do best.
-- Tested only on fixed indoor cameras. Rain, outdoor and moving cameras are untested, and night only briefly.
+- Tested only on fixed indoor cameras, and over a full day only on one. Rain, outdoor and moving cameras are untested.
+- A busy scene keeps the AI on almost all the time, so the gate saves little there.
 - Someone very small or far away may not change the picture enough to wake the AI.
 - Anything that happens between two checked images is missed.
